@@ -1094,51 +1094,79 @@ img.ilustra { width: 120px; height: 72px; object-fit: contain; }
     const antigo = S.semanas[wid].itens.find((i) => i.id === dd.itemId); if (antigo && antigo.perc) definirPerc(wid, antigo.id, antigo.perc);
     if (prox.perc) definirPerc(wid, prox.id, prox.perc);
   }
-  // som da sinapse: soa no instante em que um passo avança, como reforço imediato (Skinner, 1953).
-  // Inteiro ao concluir; mais leve ao começar, reforçando cada aproximação (modelagem, Skinner, 1953).
-  // É um pio elétrico, agudo: assobios que sobem atravessados por um tremor de corrente, com faíscas;
-  // o tom e as faíscas mudam um pouco a cada vez, para o ouvido não se acostumar (Thompson e Spencer, 1966).
+  // som de avanço: um miado, no instante em que um passo avança, como reforço imediato (Skinner, 1953).
+  // Inteiro ao concluir, um miado alegre de interjeição; mais contido ao começar, reforçando cada aproximação (modelagem, Skinner, 1953).
+  // Feito na hora, sem arquivo de áudio, e um pouco diferente a cada vez, para o ouvido não se acostumar (Thompson e Spencer, 1966).
   const SOM = { c: null };
-  function somSinapse(inteiro, forcar) {
+  function somAvanco(inteiro, forcar) {
     if (!forcar && cfg().som === false) return;
     try {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       const c = SOM.c || (SOM.c = new AC()); if (c.state === "suspended") c.resume();
-      tocarSinapse(c, c.currentTime + 0.02, inteiro, 0.94 + Math.random() * 0.14);
+      tocarMiado(c, c.currentTime + 0.02, inteiro);
     } catch (e) {}
   }
-  function tocarSinapse(c, t, inteiro, v) {
-    const sr = c.sampleRate, saida = c.createGain(), hp = c.createBiquadFilter(), lp = c.createBiquadFilter();
-    saida.gain.value = inteiro ? 0.18 : 0.13; hp.type = "highpass"; hp.frequency.value = 900; lp.type = "lowpass"; lp.frequency.value = 9500;
-    saida.connect(hp); hp.connect(lp); lp.connect(c.destination);
-    const ganho = (g0) => { const g = c.createGain(); g.gain.value = g0; return g; };
-    const ruido = (dur, fn) => { const n = Math.max(1, Math.floor(sr * dur)), b = c.createBuffer(1, n, sr); fn(b.getChannelData(0), n); const s = c.createBufferSource(); s.buffer = b; return s; };
-    // faíscas: estalos finos e irregulares, num desenho novo a cada vez
-    const faiscas = (ini, dur, taxa, vol) => {
-      const s = ruido(dur, (d, n) => { for (let i = 0; i < n; i++) if (Math.random() < taxa / sr * Math.pow(1 - i / n, 1.5)) {
-        const L = 16 + Math.floor(Math.random() * 60), a = 0.35 + Math.random() * 0.65; for (let k = 0; k < L && i + k < n; k++) d[i + k] += a * Math.exp(-6 * k / L) * (Math.random() * 2 - 1); } });
-      const f = c.createBiquadFilter(), g = ganho(vol); f.type = "highpass"; f.frequency.value = 3200; s.connect(f); f.connect(g); g.connect(saida); s.start(t + ini); };
-    // o pio elétrico: um assobio que sobe e cai de leve na ponta, com o tremor rápido da corrente
-    // e um trinado que se ouve, como o de um pássaro (tom e volume tremendo juntos)
-    const pio = (ini, f0, f1, dur, vol) => {
-      const o = c.createOscillator(), m = c.createOscillator(), mg = ganho(f0 * v * 0.06), tri = c.createOscillator(), tg = ganho(f0 * v * 0.03), ta = ganho(0.22), tr = ganho(0.78), g = ganho(0.0001);
-      o.frequency.setValueAtTime(f0 * v, t + ini); o.frequency.exponentialRampToValueAtTime(f1 * v, t + ini + dur * 0.7); o.frequency.exponentialRampToValueAtTime(f1 * v * 0.92, t + ini + dur);
-      m.frequency.value = 118; m.connect(mg); mg.connect(o.frequency);
-      tri.frequency.value = 26; tri.connect(tg); tg.connect(o.frequency); tri.connect(ta); ta.connect(tr.gain);
-      g.gain.setValueAtTime(0.0001, t + ini); g.gain.exponentialRampToValueAtTime(vol, t + ini + 0.006); g.gain.setValueAtTime(vol, t + ini + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + ini + dur);
-      o.connect(tr); tr.connect(g); g.connect(saida); [o, m, tri].forEach((x) => { x.start(t + ini); x.stop(t + ini + dur + 0.02); }); };
-    if (!inteiro) { faiscas(0, 0.03, 400, 0.4); pio(0.008, 2500, 3900, 0.085, 0.4); return; }
-    // a faísca que acende, dois pios que sobem e o chiado fino que se apaga no ar
-    faiscas(0, 0.05, 500, 0.5); pio(0.012, 2300, 4300, 0.12, 0.5); pio(0.135, 2900, 5200, 0.12, 0.42); faiscas(0.135, 0.2, 180, 0.35);
-    const ch = ruido(0.22, (d, n) => { for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.5); });
-    const chf = c.createBiquadFilter(), chg = ganho(0.06); chf.type = "bandpass"; chf.frequency.value = 7000; chf.Q.value = 0.9; ch.connect(chf); chf.connect(chg); chg.connect(saida); ch.start(t + 0.135);
+  // o miado: uma voz com harmônicos, como a de um gato, passa por uma "boca" que abre (m-r-i-a).
+  // Ao concluir, o "brrrip!" alegre dos gatos quando cumprimentam contentes: o trinado do "rr" e um pulo de tom que termina no alto;
+  // ao começar, um "mrrp?" curto e curioso. A melodia sempre sobe: em miados de gatos, o tom que sobe acompanha
+  // as situações boas, e o que cai, as ruins (Schötz e van de Weijer, 2014; Schötz, van de Weijer e Eklund, 2019). Cada miado sai um pouco diferente:
+  // o tamanho do gato (formantes), a altura, a duração e o desenho da melodia (habituação, Thompson e Spencer, 1966).
+  function tocarMiado(c, t, inteiro, rnd) {
+    const R = rnd || Math.random, r = (a, b) => a + R() * (b - a), sr = c.sampleRate;
+    const alt = r(0.92, 1.12), tam = r(0.93, 1.08), D = inteiro ? r(0.32, 0.46) : r(0.18, 0.25), base = (inteiro ? 620 : 580) * alt;
+    // desenhos: tom (× a altura base) e abertura da boca (0 fechada, 1 aberta) ao longo do miado (0 a 1); rr = parte com trinado
+    const FEITO = [
+      { tom: [[0, 0.92], [0.45, 1], [0.62, 1.3], [0.85, 1.58], [1, 1.66]], boca: [[0, 0.12], [0.45, 0.3], [0.7, 1], [1, 0.85]], rr: 0.45 },
+      { tom: [[0, 0.9], [0.22, 1], [0.6, 1.45], [1, 1.6]], boca: [[0, 0.1], [0.22, 0.3], [0.55, 1], [1, 0.8]], rr: 0.22 },
+      { tom: [[0, 0.94], [0.3, 1], [0.45, 1.35], [0.58, 1.22], [0.72, 1.3], [1, 1.68]], boca: [[0, 0.12], [0.3, 0.3], [0.46, 0.95], [0.58, 0.55], [0.75, 1], [1, 0.85]], rr: 0.3 },
+    ];
+    const COMECEI = [
+      { tom: [[0, 0.95], [0.6, 1], [1, 1.28]], boca: [[0, 0.1], [0.6, 0.25], [1, 0.6]], rr: 0.6 },
+      { tom: [[0, 0.92], [0.5, 0.98], [1, 1.34]], boca: [[0, 0.12], [0.5, 0.28], [1, 0.7]], rr: 0.5 },
+    ];
+    const L = inteiro ? FEITO : COMECEI, d = L[Math.floor(R() * L.length)];
+    // uma curva suave por pontos, para o tom, a boca e o volume
+    const N = 96, curva = (pts, f) => { const a = new Float32Array(N); for (let i = 0; i < N; i++) { const x = i / (N - 1); let k = 1; while (k < pts.length - 1 && pts[k][0] < x) k++;
+      const [x0, y0] = pts[k - 1], [x1, y1] = pts[k], u = Math.min(1, Math.max(0, (x - x0) / (x1 - x0 || 1))), s = (1 - Math.cos(Math.PI * u)) / 2; a[i] = f(y0 + (y1 - y0) * s, x); } return a; };
+    const saida = c.createGain(), hp = c.createBiquadFilter(); saida.gain.value = inteiro ? 0.045 : 0.038;
+    hp.type = "highpass"; hp.frequency.value = 320; hp.Q.value = 0.7; saida.connect(hp); hp.connect(c.destination);
+    // a voz: harmônicos que caem suave, um pouco de vibrato e um tremor mínimo, como numa garganta de verdade
+    const o = c.createOscillator(), re = new Float32Array(40), im = new Float32Array(40);
+    for (let n = 1; n < 40; n++) im[n] = Math.pow(n, -1.3) * (n % 2 ? 1 : 0.85);
+    o.setPeriodicWave(c.createPeriodicWave(re, im));
+    o.frequency.setValueCurveAtTime(curva(d.tom, (y) => base * y * (1 + (R() - 0.5) * 0.006)), t, D);
+    const vb = c.createOscillator(), vg = c.createGain(); vb.frequency.value = r(5.2, 7);
+    vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(base * 0.003, t + D * 0.5); vb.connect(vg); vg.connect(o.frequency);
+    // o trinado do "rr": o volume e o tom tremem rápido no começo e se soltam no miado
+    const am = c.createGain(); am.gain.value = 1;
+    if (d.rr) {
+      const T = D * d.rr, lfo = c.createOscillator(), prof = c.createGain(), pm = c.createGain(); lfo.type = "triangle"; lfo.frequency.value = r(27, 33);
+      am.gain.setValueAtTime(0.55, t); am.gain.linearRampToValueAtTime(1, t + T * 1.15);
+      prof.gain.setValueAtTime(0.45, t); prof.gain.linearRampToValueAtTime(0, t + T * 1.15); lfo.connect(prof); prof.connect(am.gain);
+      pm.gain.setValueAtTime(base * 0.025, t); pm.gain.linearRampToValueAtTime(0, t + T); lfo.connect(pm); pm.connect(o.frequency);
+      lfo.start(t); lfo.stop(t + T * 1.2 + 0.02);
+    }
+    // a boca: um filtro que abre e fecha e dois formantes que acompanham (no fim, o "u" arredonda e o segundo formante desce)
+    const lp = c.createBiquadFilter(), lp2 = c.createBiquadFilter(), f1 = c.createBiquadFilter(), f2 = c.createBiquadFilter(), env = c.createGain();
+    [lp, lp2].forEach((f, k) => { f.type = "lowpass"; f.Q.value = k ? 0.8 : 1.3; f.frequency.setValueCurveAtTime(curva(d.boca, (a) => (1100 + 4200 * a) * tam), t, D); });
+    f1.type = "peaking"; f1.Q.value = 2.6; f1.gain.value = 11; f1.frequency.setValueCurveAtTime(curva(d.boca, (a) => (560 + 820 * a) * tam), t, D);
+    f2.type = "peaking"; f2.Q.value = 3.4; f2.gain.value = 9; f2.frequency.setValueCurveAtTime(curva(d.boca, (a) => (1800 + 950 * a) * tam), t, D);
+    // o volume segue a boca: mais baixo de boca fechada, cheio quando abre, com entrada e saída macias
+    env.gain.setValueCurveAtTime(curva(d.boca, (a, x) => { const e = Math.min(1, x / 0.05), s = Math.min(1, (1 - x) / 0.12);
+      return (0.42 + 0.58 * a) * Math.sin(e * Math.PI / 2) * Math.pow(Math.sin(s * Math.PI / 2), 1.3); }), t, D);
+    o.connect(am); am.connect(lp); lp.connect(lp2); lp2.connect(f1); f1.connect(f2); f2.connect(env); env.connect(saida);
+    // um sopro de ar, bem baixinho, para soar vivo
+    const nb = c.createBuffer(1, Math.ceil(sr * D), sr), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = R() * 2 - 1;
+    const ns = c.createBufferSource(), nf = c.createBiquadFilter(), ng = c.createGain(); ns.buffer = nb; nf.type = "bandpass"; nf.Q.value = 0.9; ng.gain.value = 0.05;
+    nf.frequency.setValueCurveAtTime(curva(d.boca, (a) => (2200 + 1800 * a) * tam), t, D); ns.connect(nf); nf.connect(ng); ng.connect(env);
+    [o, vb].forEach((x) => { x.start(t); x.stop(t + D + 0.03); }); ns.start(t);
   }
   function definirPerc(wid, itemId, perc) {
     const sem = S.semanas[wid]; if (!sem) return;
     const antesP = Number((sem.itens.find((i) => i.id === itemId) || {}).perc) || 0;
     const itens = sem.itens.map((i) => (i.id === itemId ? limparIndef(Object.assign({}, i, { perc }, perc !== null && perc !== undefined ? { impossivel: undefined } : {})) : i));
     salvar("semanas/" + wid, Object.assign({}, sem, { itens }));
-    if ((Number(perc) || 0) > antesP) somSinapse(perc >= 100);
+    if ((Number(perc) || 0) > antesP) somAvanco(perc >= 100);
     const it = itens.find((i) => i.id === itemId); if (!it) return;
     const lid = "sem-" + wid + "-" + itemId;
     const mult = multItem(wid, it);
@@ -2491,7 +2519,7 @@ img.ilustra { width: 120px; height: 72px; object-fit: contain; }
     out.push(rotulo("Funcionamento"), h("div", { class: "lista" },
       chave("Usar a Balança", "Pontos, recompensas e Estatuto", usaBalanca(), () => { const v = !usaBalanca(); setCfg({ balanca: v }); if (!v && UI.view === "balanca") UI.view = "agora"; render(); toast(v ? "A Balança está de volta." : "Balança desligada. Seguem os passos, o foco e o diário."); }),
       chave("Animações", "Movimento suave nas telas. Desligadas, tudo aparece pronto.", !cfg().semAnimacao, () => { setCfg({ semAnimacao: !cfg().semAnimacao }); render(); }),
-      chave("Som ao avançar", "Um reforço imediato, no instante do passo, fortalece o hábito (Skinner, 1953).", cfg().som !== false, () => { const v = cfg().som === false; setCfg({ som: v }); render(); if (v) somSinapse(true, true); }),
+      chave("Som ao avançar", "Um miado contente no instante do passo: o reforço imediato fortalece o hábito (Skinner, 1953).", cfg().som !== false, () => { const v = cfg().som === false; setCfg({ som: v }); render(); if (v) somAvanco(true, true); }),
       espelhoLiberado() ? chave("Mostrar o Espelho no Diário", "Leitura do período por IA, com PDF", espOn, () => { setCfg({ espelhoOculto: espOn }); render(); }) : null,
       espOn && espelhoLiberado() ? h("div", { class: "linha col" }, campo("Assinatura do PDF", inp("assinatura", "Ex.: Fábio Melo Braga")), campo("Linha abaixo da assinatura", inp("assinaturaSub", "Ex.: Psicólogo · CRP 00/00000"))) : null,
       h("div", { class: "linha col" }, h("span", null, "Horários na agenda", h("small", null, "Usados quando a Semana vai para o seu calendário")), h("div", { class: "grade3" }, hora("Mane"), hora("Postmeridiana"), hora("Noctis"))),
